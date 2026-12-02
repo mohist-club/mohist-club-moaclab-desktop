@@ -44,7 +44,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJENzhCOTFBRUREQkYyMEIKUldRTDh0dnRHcmw0dlFGcFFPRHQxUlVETmk1OFBwRmx5TjJqNHFLTXdCMllnVjErU0NSSk5BeWoK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIzNkYyNUJDN0FFMjAxOTAKUldTUUFlSjZ2Q1Z2czMvWGdHa1ZTS1JFblZYTkFWTlk0Q25vbTNNMDRsWjk3VkpoOG93bFcxRXgK",
       "endpoints": [
         "https://github.com/mohist-club/mohist-club-moaclab-desktop/releases/latest/download/latest.json"
       ],
