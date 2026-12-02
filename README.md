@@ -1,3 +1,79 @@
 # Moaclab 桌面客户端
 
-moaclab.com 的 macOS 与 Windows 客户端（Tauri 2）。代码见开发分支的 PR。
+moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
+
+**当前版本：0.1.0（开发中，未发布）**
+
+## 客户端和网页的分工
+
+| 部分 | 负责方 |
+| --- | --- |
+| 窗口外观（macOS 红绿灯嵌进侧栏、Windows 自绘标题栏）、菜单栏、快捷键 | 本仓库 |
+| 系统通知、Dock 角标 / 任务栏红点、下载到“下载”文件夹、站外链接用浏览器打开 | 本仓库 |
+| 自动更新（启动后检查，询问后下载并重启） | 本仓库 |
+| 客户端侧栏和工具栏（首页、探索、消息、通知、工作室、板块、工具、搜索、发帖） | `discourse-moaclab-instagram-theme` 的客户端模式 |
+
+客户端在页面加载前注入 [`src-tauri/inject/bridge.js`](src-tauri/inject/bridge.js)：给 `<html>` 加上 `moaclab-desktop` 和 `moaclab-desktop--macos` / `--windows` 类，并提供 `window.moaclabDesktop`：
+
+| 成员 | 作用 |
+| --- | --- |
+| `platform`、`version` | `"macos"` / `"windows"`，客户端版本号 |
+| `minimize()`、`toggleMaximize()`、`toggleFullscreen()`、`close()` | 窗口控制（Windows 标题栏按钮用） |
+| `notify(title, body)` | 系统通知 |
+| `setBadge(count)` | 未读数（调用后不再从页面标题推断） |
+| `openExternal(url)` | 用系统浏览器打开 |
+| `command(name)` | 执行导航命令 |
+
+菜单和快捷键触发时，页面上会收到可取消的 `moaclab-desktop:command` 事件（`event.detail.command` 为 `back`、`forward`、`reload`、`home`、`explore`、`messages`、`notifications`、`profile`、`search`、`new-topic`）。主题处理了就调用 `preventDefault()`，否则由 bridge.js 兜底跳转。窗口拖动区域用 Tauri 的 `data-tauri-drag-region`（子元素也能拖：`="deep"`）。
+
+这些能力只开放给 `https://moaclab.com/*`，见 [`src-tauri/capabilities/remote.json`](src-tauri/capabilities/remote.json)。
+
+### 快捷键
+
+| | macOS | Windows |
+| --- | --- | --- |
+| 后退 / 前进 | ⌘[ / ⌘] | Alt+← / Alt+→ |
+| 刷新 | ⌘R | Ctrl+R 或 F5 |
+| 首页 / 探索 / 消息 / 通知 / 我的 | ⌘1–⌘5 | Ctrl+1–Ctrl+5 |
+| 搜索 / 发帖 | ⌘K / ⌘N | Ctrl+K / Ctrl+N |
+| 缩放 | ⌘+ / ⌘- / ⌘0 | Ctrl+ / Ctrl- / Ctrl+0 |
+
+## 开发
+
+需要 Node.js 22、Rust stable，以及 Tauri 的[系统依赖](https://tauri.app/start/prerequisites/)。
+
+```sh
+npm ci
+npm run dev      # 打开客户端窗口，加载线上 moaclab.com
+npm run build    # 在当前系统上打包
+```
+
+图标源文件在 `icons/`：`app-icon.svg`（macOS 圆角方形，带留白和阴影）和 `app-icon-windows.svg`（Windows 铺满）。改了图标后：
+
+```sh
+npx tauri icon icons/app-icon.png -o src-tauri/icons
+npx tauri icon icons/app-icon-windows.png -o /tmp/win-icons && cp /tmp/win-icons/icon.ico src-tauri/icons/
+rm -rf src-tauri/icons/android src-tauri/icons/ios
+```
+
+## 发布
+
+1. 改 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 里的版本号，和 README 的「当前版本」，走 PR 合并。
+2. Actions → **Release** → Run workflow。生成一个草稿 Release，含 macOS `.dmg`（Intel 和 Apple 芯片通用）、Windows `-setup.exe` 和自动更新用的 `latest.json`。
+3. 下载草稿里的安装包实测，没问题再在 GitHub 上发布草稿。发布后已安装的客户端下次启动会提示更新。
+
+### 需要的 secret
+
+| Secret | 必需 | 说明 |
+| --- | --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | 是 | 自动更新签名私钥。公钥在 `tauri.conf.json` 的 `plugins.updater.pubkey`。私钥丢了，已安装的客户端就收不到更新，只能让用户手动重装 |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 否 | 私钥密码（当前私钥没有密码） |
+| `APPLE_CERTIFICATE`、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_SIGNING_IDENTITY` | 否 | Developer ID Application 证书（base64 的 .p12）、密码、证书名称 |
+| `APPLE_ID`、`APPLE_PASSWORD`、`APPLE_TEAM_ID` | 否 | 公证用的 Apple ID、App 专用密码、团队 ID |
+
+没有 Apple 证书时，macOS 版只做临时签名，用户第一次打开会被拦截，需要在“系统设置 → 隐私与安全性”里点“仍要打开”。Windows 版没有代码签名，SmartScreen 会提示“未知发布者”，点“更多信息 → 仍要运行”。
+
+## 已知限制
+
+- 点击系统通知只会把客户端切到前台，不会跳到对应帖子。
+- 断网时窗口显示系统的加载失败页，联网后按刷新即可。

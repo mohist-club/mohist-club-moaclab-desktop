@@ -1,0 +1,12 @@
+fn main() {
+    // 声明网页可调用的命令，这样 capabilities/remote.json 才能只把它们开放给 moaclab.com。
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "desktop_notify",
+            "desktop_set_badge",
+            "desktop_window",
+            "desktop_open_external",
+        ]),
+    ))
+    .expect("failed to run tauri-build");
+}
