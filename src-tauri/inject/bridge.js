@@ -21,16 +21,30 @@
   }
 
   // 让主题在第一次渲染前就能识别客户端（CSS 可用 html.moaclab-desktop）。
-  var root = document.documentElement;
-  root.classList.add("moaclab-desktop", "moaclab-desktop--" + PLATFORM);
-  root.dataset.moaclabDesktop = VERSION;
+  // 注入脚本可能在 <html> 元素创建之前运行，所以等它出现再加类名。
+  function markRoot() {
+    var root = document.documentElement;
+    if (!root) {
+      return false;
+    }
+    root.classList.add("moaclab-desktop", "moaclab-desktop--" + PLATFORM);
+    root.dataset.moaclabDesktop = VERSION;
+    return true;
+  }
+  if (!markRoot()) {
+    new MutationObserver(function (_, observer) {
+      if (markRoot()) {
+        observer.disconnect();
+      }
+    }).observe(document, { childList: true });
+  }
 
   // ---------- 站内导航：交给 Discourse 的路由，避免整页刷新 ----------
   function go(path) {
     var a = document.createElement("a");
     a.href = path;
     a.style.display = "none";
-    (document.body || root).appendChild(a);
+    (document.body || document.documentElement).appendChild(a);
     a.click();
     a.remove();
   }
