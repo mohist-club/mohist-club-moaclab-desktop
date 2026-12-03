@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Moaclab",
+  "version": "0.1.0",
+  "identifier": "com.moaclab.desktop",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "publisher": "Moaclab",
+    "copyright": "© Moaclab",
+    "category": "SocialNetworking",
+    "shortDescription": "Moaclab 社区桌面客户端",
+    "longDescription": "moaclab.com 的 macOS 与 Windows 桌面客户端。",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIzNkYyNUJDN0FFMjAxOTAKUldTUUFlSjZ2Q1Z2czMvWGdHa1ZTS1JFblZYTkFWTlk0Q25vbTNNMDRsWjk3VkpoOG93bFcxRXgK",
+      "endpoints": [
+        "https://github.com/mohist-club/mohist-club-moaclab-desktop/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

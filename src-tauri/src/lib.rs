@@ -1,0 +1,257 @@
+//! Moaclab 桌面客户端：一个加载 https://moaclab.com 的 Tauri 2 壳子。
+//!
+//! 壳子只做网页做不到的事：窗口外观和控制、菜单与快捷键、系统通知、
+//! Dock / 任务栏未读提示、下载、站外链接交给系统浏览器、自动更新。
+//! 侧栏和工具栏由 Instagram 主题在「客户端模式」下渲染（见 README）。
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::{AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
+
+#[cfg(target_os = "macos")]
+mod menu;
+mod updater;
+
+pub const HOME: &str = "https://moaclab.com/";
+const SITE_HOST: &str = "moaclab.com";
+const BRIDGE_JS: &str = include_str!("../inject/bridge.js");
+
+/// 正在走第三方登录（/auth/... → 第三方站点 → 回调）时，临时允许窗口内跳出站。
+static AUTH_FLOW: AtomicBool = AtomicBool::new(false);
+
+fn is_site(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|h| h == SITE_HOST || h.ends_with(".moaclab.com"))
+}
+
+fn open_external<R: Runtime>(app: &AppHandle<R>, url: &Url) {
+    if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    }
+}
+
+/// 窗口内导航：站内放行；第三方登录过程中放行；其余交给系统浏览器。
+fn allow_navigation<R: Runtime>(app: &AppHandle<R>, url: &Url) -> bool {
+    match url.scheme() {
+        "about" | "blob" | "data" => return true,
+        _ => {}
+    }
+    if is_site(url) {
+        AUTH_FLOW.store(url.path().starts_with("/auth/"), Ordering::Relaxed);
+        return true;
+    }
+    if AUTH_FLOW.load(Ordering::Relaxed) && matches!(url.scheme(), "https" | "http") {
+        return true;
+    }
+    open_external(app, url);
+    false
+}
+
+fn unique_download_path(dir: PathBuf, name: &str) -> PathBuf {
+    let name = if name.is_empty() { "download" } else { name };
+    let candidate = dir.join(name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name.to_string(), String::new()),
+    };
+    (1..1000)
+        .map(|i| dir.join(format!("{stem} ({i}){ext}")))
+        .find(|p| !p.exists())
+        .unwrap_or(candidate)
+}
+
+fn bridge_script() -> String {
+    let platform = if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "linux"
+    };
+    BRIDGE_JS
+        .replace("__MOACLAB_PLATFORM__", platform)
+        .replace("__MOACLAB_VERSION__", env!("CARGO_PKG_VERSION"))
+}
+
+fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
+    let nav_app = app.clone();
+    let popup_app = app.clone();
+    let download_app = app.clone();
+
+    let builder = WebviewWindowBuilder::new(
+        app,
+        "main",
+        WebviewUrl::External(HOME.parse().expect("valid home url")),
+    )
+    .title("Moaclab")
+    .inner_size(1280.0, 840.0)
+    .min_inner_size(900.0, 600.0)
+    .initialization_script(bridge_script())
+    .zoom_hotkeys_enabled(true)
+    .on_navigation(move |url| allow_navigation(&nav_app, url))
+    .on_new_window(move |url, _features| {
+        // target=_blank / window.open：站内链接在主窗口打开，站外交给浏览器。
+        if is_site(&url) {
+            if let Some(w) = popup_app.get_webview_window("main") {
+                let _ = w.navigate(url);
+            }
+        } else {
+            open_external(&popup_app, &url);
+        }
+        NewWindowResponse::Deny
+    })
+    .on_download(move |_webview, event| match event {
+        DownloadEvent::Requested { url, destination } => {
+            let name = destination
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::to_string)
+                .or_else(|| {
+                    url.path_segments()
+                        .and_then(|mut s| s.next_back().map(str::to_string))
+                })
+                .unwrap_or_default();
+            if let Ok(dir) = download_app.path().download_dir() {
+                *destination = unique_download_path(dir, &name);
+            }
+            true
+        }
+        DownloadEvent::Finished { success, .. } => {
+            let body = if success { "文件已保存到“下载”文件夹" } else { "下载失败" };
+            let _ = download_app
+                .notification()
+                .builder()
+                .title("Moaclab")
+                .body(body)
+                .show();
+            true
+        }
+        _ => true,
+    });
+
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 22.0));
+
+    // Windows：去掉系统标题栏，由主题画标题栏和窗口按钮（最小化/最大化/关闭）。
+    #[cfg(target_os = "windows")]
+    let builder = builder.decorations(false).shadow(true);
+
+    builder.build()
+}
+
+// ---------- 网页可调用的命令（只对 https://moaclab.com 开放，见 capabilities/remote.json） ----------
+
+#[tauri::command]
+fn desktop_notify<R: Runtime>(app: AppHandle<R>, title: String, body: String) {
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+#[tauri::command]
+fn desktop_set_badge<R: Runtime>(window: tauri::Window<R>, count: i64) {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = window.set_badge_count(if count > 0 { Some(count) } else { None });
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = window.set_overlay_icon(if count > 0 { Some(badge_dot()) } else { None });
+    }
+}
+
+/// Windows 任务栏没有数字角标，用一个红点叠加图标表示有未读。
+#[cfg(target_os = "windows")]
+fn badge_dot() -> tauri::image::Image<'static> {
+    const S: u32 = 16;
+    let mut rgba = Vec::with_capacity((S * S * 4) as usize);
+    let c = (S as f32 - 1.0) / 2.0;
+    for y in 0..S {
+        for x in 0..S {
+            let d = ((x as f32 - c).powi(2) + (y as f32 - c).powi(2)).sqrt();
+            let a = ((c + 0.5 - d).clamp(0.0, 1.0) * 255.0) as u8;
+            rgba.extend_from_slice(&[0xFF, 0x3B, 0x30, a]);
+        }
+    }
+    tauri::image::Image::new_owned(rgba, S, S)
+}
+
+#[tauri::command]
+fn desktop_window<R: Runtime>(window: tauri::Window<R>, action: String) {
+    let _ = match action.as_str() {
+        "minimize" => window.minimize(),
+        "toggle-maximize" => match window.is_maximized() {
+            Ok(true) => window.unmaximize(),
+            _ => window.maximize(),
+        },
+        "toggle-fullscreen" => {
+            let full = window.is_fullscreen().unwrap_or(false);
+            window.set_fullscreen(!full)
+        }
+        "close" => window.close(),
+        _ => Ok(()),
+    };
+}
+
+#[tauri::command]
+fn desktop_open_external<R: Runtime>(app: AppHandle<R>, url: String) {
+    if let Ok(url) = Url::parse(&url) {
+        open_external(&app, &url);
+    }
+}
+
+/// 把菜单或快捷键命令交给网页里的桥（inject/bridge.js）处理。
+pub fn send_command<R: Runtime>(app: &AppHandle<R>, command: &str) {
+    if let Some(w) = app.get_webview_window("main") {
+        let js = format!(
+            "window.moaclabDesktop && window.moaclabDesktop.command({})",
+            serde_json::to_string(command).unwrap_or_default()
+        );
+        let _ = w.eval(js);
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default();
+    // macOS 用系统菜单栏放导航和快捷键；Windows 没有菜单栏，快捷键由 bridge.js 处理。
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::build).on_menu_event(menu::handle);
+
+    builder
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            desktop_notify,
+            desktop_set_badge,
+            desktop_window,
+            desktop_open_external
+        ])
+        .setup(|app| {
+            build_main_window(app.handle())?;
+            updater::check_in_background(app.handle().clone());
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Moaclab");
+}

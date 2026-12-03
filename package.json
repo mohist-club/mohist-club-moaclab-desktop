@@ -1,0 +1,15 @@
+{
+  "name": "moaclab-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "moaclab.com macOS / Windows 桌面客户端（Tauri 2）",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon icons/app-icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
