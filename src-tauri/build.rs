@@ -6,6 +6,8 @@ fn main() {
             "desktop_set_badge",
             "desktop_window",
             "desktop_open_external",
+            "desktop_update_status",
+            "desktop_update_install",
         ]),
     ))
     .expect("failed to run tauri-build");

@@ -1,16 +1,17 @@
 //! Moaclab 桌面客户端：一个加载 https://moaclab.com 的 Tauri 2 壳子。
 //!
 //! 壳子只做网页做不到的事：窗口外观和控制、菜单与快捷键、系统通知、
-//! Dock / 任务栏未读提示、下载、站外链接交给系统浏览器、自动更新。
+//! Dock / 任务栏未读提示、下载、站外链接交给系统浏览器、自动更新（标签栏里的“更新”按钮）。
 //! 侧栏和工具栏由 Instagram 主题在「客户端模式」下渲染（见 README）。
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 
 #[cfg(target_os = "macos")]
 mod menu;
@@ -93,10 +94,17 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
         WebviewUrl::External(HOME.parse().expect("valid home url")),
     )
     .title("Moaclab")
+    // 页面第一次加载完再显示窗口，避免启动时先看到白屏（见 on_page_load 和 setup 里的兜底）
+    .visible(false)
     .inner_size(1280.0, 840.0)
     .min_inner_size(900.0, 600.0)
     .initialization_script(bridge_script())
     .zoom_hotkeys_enabled(true)
+    .on_page_load(|window, payload| {
+        if payload.event() == PageLoadEvent::Finished {
+            let _ = window.show();
+        }
+    })
     .on_navigation(move |url| allow_navigation(&nav_app, url))
     .on_new_window(move |url, _features| {
         // target=_blank / window.open：站内链接在主窗口打开，站外交给浏览器。
@@ -236,7 +244,12 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 记住窗口大小和位置，但不恢复“显示”状态：窗口在页面加载完后才显示
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -245,10 +258,17 @@ pub fn run() {
             desktop_notify,
             desktop_set_badge,
             desktop_window,
-            desktop_open_external
+            desktop_open_external,
+            updater::desktop_update_status,
+            updater::desktop_update_install
         ])
         .setup(|app| {
-            build_main_window(app.handle())?;
+            let window = build_main_window(app.handle())?;
+            // 网络慢或打不开时也不要一直不显示窗口
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                let _ = window.show();
+            });
             updater::check_in_background(app.handle().clone());
             Ok(())
         })

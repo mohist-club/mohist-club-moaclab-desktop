@@ -2,7 +2,7 @@
 
 moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
 
-**当前版本：0.1.1**
+**当前版本：0.1.2**
 
 ## 客户端和网页的分工
 
@@ -22,6 +22,7 @@ moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) �
 | `notify(title, body)` | 系统通知 |
 | `setBadge(count)` | 未读数（调用后不再从页面标题推断） |
 | `openExternal(url)` | 用系统浏览器打开 |
+| `update`、`installUpdate()` | 有新版本时 `update` 为版本号（变化时派发 `moaclab-desktop:update` 事件）；`installUpdate()` 下载安装并重启。启动时检查，不再弹窗 |
 | `command(name)` | 执行导航命令 |
 
 菜单和快捷键触发时，页面上会收到可取消的 `moaclab-desktop:command` 事件（`event.detail.command` 为 `back`、`forward`、`reload`、`home`、`explore`、`messages`、`notifications`、`profile`、`search`、`new-topic`、`toggle-sidebar`）。主题处理了就调用 `preventDefault()`，否则由 bridge.js 兜底跳转。窗口拖动区域用 Tauri 的 `data-tauri-drag-region`（子元素也能拖：`="deep"`）。
