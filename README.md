@@ -2,7 +2,7 @@
 
 moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
 
-**当前版本：0.1.0（开发中，未发布）**
+**当前版本：0.1.1**
 
 ## 客户端和网页的分工
 
@@ -24,7 +24,7 @@ moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) �
 | `openExternal(url)` | 用系统浏览器打开 |
 | `command(name)` | 执行导航命令 |
 
-菜单和快捷键触发时，页面上会收到可取消的 `moaclab-desktop:command` 事件（`event.detail.command` 为 `back`、`forward`、`reload`、`home`、`explore`、`messages`、`notifications`、`profile`、`search`、`new-topic`）。主题处理了就调用 `preventDefault()`，否则由 bridge.js 兜底跳转。窗口拖动区域用 Tauri 的 `data-tauri-drag-region`（子元素也能拖：`="deep"`）。
+菜单和快捷键触发时，页面上会收到可取消的 `moaclab-desktop:command` 事件（`event.detail.command` 为 `back`、`forward`、`reload`、`home`、`explore`、`messages`、`notifications`、`profile`、`search`、`new-topic`、`toggle-sidebar`）。主题处理了就调用 `preventDefault()`，否则由 bridge.js 兜底跳转。窗口拖动区域用 Tauri 的 `data-tauri-drag-region`（子元素也能拖：`="deep"`）。
 
 这些能力只开放给 `https://moaclab.com/*`，见 [`src-tauri/capabilities/remote.json`](src-tauri/capabilities/remote.json)。
 
@@ -36,6 +36,7 @@ moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) �
 | 刷新 | ⌘R | Ctrl+R 或 F5 |
 | 首页 / 探索 / 消息 / 通知 / 我的 | ⌘1–⌘5 | Ctrl+1–Ctrl+5 |
 | 搜索 / 发帖 | ⌘K / ⌘N | Ctrl+K / Ctrl+N |
+| 显示/隐藏侧栏 | ⌘\\ | Ctrl+\\ |
 | 缩放 | ⌘+ / ⌘- / ⌘0 | Ctrl+ / Ctrl- / Ctrl+0 |
 
 ## 开发
