@@ -2,7 +2,7 @@
 
 moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
 
-**当前版本：0.1.10**
+**当前版本：0.1.11**
 
 ## 客户端和网页的分工
 
@@ -37,10 +37,11 @@ moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) �
 | 后退 / 前进 | ⌘[ / ⌘] | Alt+← / Alt+→ |
 | 刷新 | ⌘R | Ctrl+R 或 F5 |
 | 首页 | ⌘⇧H | |
-| 关闭标签页 | ⌘W | Ctrl+W |
+| 关闭标签页（只剩首页时关闭窗口） | ⌘W | Ctrl+W |
 | 下一个 / 上一个标签页 | ⌃Tab / ⌃⇧Tab，或 ⌘⇧] / ⌘⇧[ | Ctrl+Tab / Ctrl+Shift+Tab，或 Ctrl+Shift+] / [ |
 | 切到第 1–9 个标签页 | ⌘1–⌘9 | Ctrl+1–Ctrl+9 |
-| 关闭窗口 | ⌘⇧W | |
+| 关闭窗口（客户端继续在后台运行，点 Dock 图标恢复） | ⌘⇧W | |
+| 退出客户端 | ⌘Q | 关闭窗口 |
 | 搜索 / 发帖 | ⌘K / ⌘N | Ctrl+K / Ctrl+N |
 | 显示/隐藏侧栏 | ⌘\\ | Ctrl+\\ |
 | 缩放 | ⌘+ / ⌘- / ⌘0 | Ctrl+ / Ctrl- / Ctrl+0 |
@@ -82,5 +83,7 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 
 ## 已知限制
 
-- 点击系统通知只会把客户端切到前台，不会跳到对应帖子。
+- macOS 上关闭窗口不会退出客户端：窗口隐藏，站内实时消息照常弹系统通知、更新 Dock 角标，点 Dock 图标恢复窗口；⌘Q 才退出。Windows 上关闭窗口就是退出。
+- 点击系统通知只会把客户端切到前台，不会跳到对应帖子；窗口已关闭时要再点一下 Dock 图标。
+- 客户端完全退出后收不到通知（没有接入系统推送服务）。
 - 断网时窗口显示系统的加载失败页，联网后按刷新即可。

@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -101,6 +102,8 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
     .min_inner_size(900.0, 600.0)
     .initialization_script(bridge_script())
     .zoom_hotkeys_enabled(true)
+    // 窗口隐藏或在后台时也不暂停网页：站内实时消息（MessageBus）要一直收，才能弹系统通知
+    .background_throttling(BackgroundThrottlingPolicy::Disabled)
     // 让网页自己处理拖入的文件（图纸页「在线预览」、查看器拖入模型）。
     // Tauri 自带的拖放处理会拦住 HTML5 拖放，Windows 上网页收不到 drop。
     .disable_drag_drop_handler()
@@ -242,11 +245,7 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            show_main(app);
         }))
         // 记住窗口大小和位置，但不恢复“显示”状态：窗口在页面加载完后才显示
         .plugin(
@@ -280,6 +279,40 @@ pub fn run() {
             updater::check_in_background(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Moaclab");
+        // macOS：关窗口（⌘W 关到最后一个标签、⌘⇧W、红灯）只隐藏窗口，客户端继续在后台运行、
+        // 继续弹系统通知；点 Dock 图标再显示。只有 ⌘Q（或 Dock 里的“退出”）才真正退出。
+        .on_window_event(|window, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    // 全屏时直接隐藏会留下一个黑色的空桌面，先退出全屏
+                    if window.is_fullscreen().unwrap_or(false) {
+                        let _ = window.set_fullscreen(false);
+                    }
+                    let _ = window.hide();
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Moaclab")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                show_main(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
+}
+
+/// 把主窗口拿回前台（点 Dock 图标、再次打开客户端时）。
+fn show_main<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
 }
