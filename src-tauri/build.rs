@@ -9,6 +9,8 @@ fn main() {
             "desktop_update_status",
             "desktop_update_check",
             "desktop_update_install",
+            "desktop_pick_file",
+            "desktop_read_picked_file",
         ]),
     ))
     .expect("failed to run tauri-build");

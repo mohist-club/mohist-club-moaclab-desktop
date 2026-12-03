@@ -15,6 +15,7 @@ use tauri_plugin_window_state::StateFlags;
 
 #[cfg(target_os = "macos")]
 mod menu;
+mod picker;
 mod updater;
 
 pub const HOME: &str = "https://moaclab.com/";
@@ -264,8 +265,11 @@ pub fn run() {
             desktop_open_external,
             updater::desktop_update_status,
             updater::desktop_update_check,
-            updater::desktop_update_install
+            updater::desktop_update_install,
+            picker::desktop_pick_file,
+            picker::desktop_read_picked_file
         ])
+        .manage(picker::PickedFile::default())
         .setup(|app| {
             let window = build_main_window(app.handle())?;
             // 网络慢或打不开时也不要一直不显示窗口

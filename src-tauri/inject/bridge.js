@@ -243,6 +243,30 @@
       });
     },
     installUpdate: function () { return invoke("desktop_update_install"); },
+    // 带格式过滤的系统选文件窗口（macOS 的网页选文件窗口不认 accept）。
+    // options: { title, label, extensions: ["step", "stl", ...] }。
+    // 返回 Promise：选了文件为 File，取消为 null；格式不对或太大时 reject。
+    pickFile: function (options) {
+      var ipc = window.__TAURI_INTERNALS__;
+      if (!ipc) {
+        return Promise.resolve(null);
+      }
+      options = options || {};
+      return ipc
+        .invoke("desktop_pick_file", {
+          title: options.title ? String(options.title) : null,
+          label: options.label ? String(options.label) : null,
+          extensions: (options.extensions || []).map(String),
+        })
+        .then(function (picked) {
+          if (!picked) {
+            return null;
+          }
+          return ipc.invoke("desktop_read_picked_file").then(function (data) {
+            return new File([data], picked.name);
+          });
+        });
+    },
     _updateAvailable: updateAvailable,
   });
 })();
