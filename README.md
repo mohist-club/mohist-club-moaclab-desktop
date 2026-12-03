@@ -2,7 +2,7 @@
 
 moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
 
-**当前版本：0.1.4**
+**当前版本：0.1.5**
 
 ## 客户端和网页的分工
 
@@ -54,7 +54,7 @@ npm run dev      # 打开客户端窗口，加载线上 moaclab.com
 npm run build    # 在当前系统上打包
 ```
 
-图标源文件在 `icons/`，按 VI v2.0 应用图标规范（#111111 黑底、白色实心键帽、图标宽占边长 64%，源文件 `logo/v5/moaclab-app-icon.svg`）：`app-icon.svg`（macOS 圆角方形，带留白和阴影）和 `app-icon-windows.svg`（Windows 铺满）。改了图标后：
+图标源文件在 `icons/`，按 VI v2.0 彩色图标（白底、彩色键帽、浅灰描边，图标宽占边长 64%，源文件 `logo/v5/moaclab-icon-512-color.svg`）：`app-icon.svg`（macOS 圆角方形，带留白和阴影）和 `app-icon-windows.svg`（Windows 铺满）。改了图标后：
 
 ```sh
 npx tauri icon icons/app-icon.png -o src-tauri/icons
