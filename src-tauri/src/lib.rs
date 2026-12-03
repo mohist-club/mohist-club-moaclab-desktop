@@ -100,6 +100,9 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
     .min_inner_size(900.0, 600.0)
     .initialization_script(bridge_script())
     .zoom_hotkeys_enabled(true)
+    // 让网页自己处理拖入的文件（图纸页「在线预览」、查看器拖入模型）。
+    // Tauri 自带的拖放处理会拦住 HTML5 拖放，Windows 上网页收不到 drop。
+    .disable_drag_drop_handler()
     .on_page_load(|window, payload| {
         if payload.event() == PageLoadEvent::Finished {
             let _ = window.show();
