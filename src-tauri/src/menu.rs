@@ -1,22 +1,47 @@
-//! macOS 菜单栏：应用、编辑、前往、显示、窗口。前往菜单的命令交给网页里的桥处理。
+//! macOS 菜单栏：应用、编辑、前往、标签页、显示、窗口。前往和标签页的命令交给网页里的桥处理。
+//! ⌘1–⌘9（切到第 N 个标签页）和 ⌘⇧[ / ⌘⇧] 不放进菜单，由 bridge.js 在网页里处理。
 
 use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 /// (菜单项 id, 标题, 快捷键)
 const GO_ITEMS: &[(&str, &str, &str)] = &[
     ("back", "后退", "CmdOrCtrl+["),
     ("forward", "前进", "CmdOrCtrl+]"),
     ("-", "", ""),
-    ("home", "首页", "CmdOrCtrl+1"),
-    ("explore", "探索", "CmdOrCtrl+2"),
-    ("messages", "消息", "CmdOrCtrl+3"),
-    ("notifications", "通知", "CmdOrCtrl+4"),
-    ("profile", "我的主页", "CmdOrCtrl+5"),
+    ("home", "首页", "CmdOrCtrl+Shift+H"),
+    ("explore", "探索", ""),
+    ("messages", "消息", ""),
+    ("notifications", "通知", ""),
+    ("profile", "我的主页", ""),
     ("-", "", ""),
     ("search", "搜索", "CmdOrCtrl+K"),
     ("new-topic", "发帖", "CmdOrCtrl+N"),
 ];
+
+/// 标签页（主题的标签栏处理；没有标签栏时“关闭标签页”关闭窗口）
+const TAB_ITEMS: &[(&str, &str, &str)] = &[
+    ("close-tab", "关闭标签页", "CmdOrCtrl+W"),
+    ("-", "", ""),
+    ("next-tab", "显示下一个标签页", "Ctrl+Tab"),
+    ("prev-tab", "显示上一个标签页", "Ctrl+Shift+Tab"),
+];
+
+fn append_items<R: Runtime>(
+    app: &AppHandle<R>,
+    menu: &Submenu<R>,
+    items: &[(&str, &str, &str)],
+) -> tauri::Result<()> {
+    for (id, title, accel) in items {
+        if *id == "-" {
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
+        } else {
+            let accel = if accel.is_empty() { None } else { Some(*accel) };
+            menu.append(&MenuItem::with_id(app, *id, *title, true, accel)?)?;
+        }
+    }
+    Ok(())
+}
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let about = AboutMetadata {
@@ -56,13 +81,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     )?;
 
     let go = Submenu::new(app, "前往", true)?;
-    for (id, title, accel) in GO_ITEMS {
-        if *id == "-" {
-            go.append(&PredefinedMenuItem::separator(app)?)?;
-        } else {
-            go.append(&MenuItem::with_id(app, *id, *title, true, Some(*accel))?)?;
-        }
-    }
+    append_items(app, &go, GO_ITEMS)?;
+    let tabs = Submenu::new(app, "标签页", true)?;
+    append_items(app, &tabs, TAB_ITEMS)?;
 
     let view = Submenu::with_items(
         app,
@@ -89,16 +110,24 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &PredefinedMenuItem::minimize(app, Some("最小化"))?,
             &PredefinedMenuItem::maximize(app, Some("缩放"))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, Some("关闭窗口"))?,
+            // ⌘W 留给“关闭标签页”
+            &MenuItem::with_id(app, "close-window", "关闭窗口", true, Some("CmdOrCtrl+Shift+W"))?,
         ],
     )?;
 
-    Menu::with_items(app, &[&app_menu, &edit, &go, &view, &window])
+    Menu::with_items(app, &[&app_menu, &edit, &go, &tabs, &view, &window])
 }
 
 pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     let id = event.id().as_ref();
-    if id == "reload" || id == "toggle-sidebar" || GO_ITEMS.iter().any(|(i, _, _)| *i == id) {
+    if id == "close-window" {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.close();
+        }
+    } else if id == "reload"
+        || id == "toggle-sidebar"
+        || GO_ITEMS.iter().chain(TAB_ITEMS).any(|(i, _, _)| *i == id)
+    {
         crate::send_command(app, id);
     }
 }
