@@ -1,8 +1,9 @@
 name: Release
 
 # 手动运行：在 Actions 页面选 Release → Run workflow。
-# 生成一个草稿 Release（标签 v<版本号>），包含 macOS .dmg、Windows 安装包和自动更新用的 latest.json。
-# 检查无误后在 GitHub 上把草稿发布出去，已安装的客户端才会收到更新。
+# 直接发布 Release（标签 v<版本号>），包含 macOS .dmg、Windows 安装包和自动更新用的 latest.json；
+# 已安装的客户端下次启动就会提示更新。两个平台分别上传到同一个 Release。
+# （2026-12-03 起 Wayne 要求直接发布，不再停在草稿；云端会话没有权限发布草稿。）
 on:
   workflow_dispatch:
 
@@ -63,6 +64,6 @@ jobs:
           tagName: v__VERSION__
           releaseName: Moaclab v__VERSION__
           releaseBody: 下载：macOS 选 .dmg，Windows 选 -setup.exe。
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

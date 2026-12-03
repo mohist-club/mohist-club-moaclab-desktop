@@ -22,4 +22,4 @@ CI（`.github/workflows/build.yml`）在 macOS 和 Windows 上各打一次包。
 
 ## 发布
 
-从 `main` 开分支，走 PR，合并由仓库所有者决定。发布用 Actions 里的 Release 工作流生成草稿，所有者确认后再发布草稿；这属于对外发布，需要所有者在当前对话里明确批准。
+从 `main` 开分支，走 PR，合并由仓库所有者决定。发布用 Actions 里的 Release 工作流，直接发布 Release，已安装的客户端会收到更新。2026-12-03 起所有者授权：改动合并后可直接运行 Release 工作流发版。

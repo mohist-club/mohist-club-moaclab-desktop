@@ -60,8 +60,8 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 ## 发布
 
 1. 改 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 里的版本号，和 README 的「当前版本」，走 PR 合并。
-2. Actions → **Release** → Run workflow。生成一个草稿 Release，含 macOS `.dmg`（Intel 和 Apple 芯片通用）、Windows `-setup.exe` 和自动更新用的 `latest.json`。
-3. 下载草稿里的安装包实测，没问题再在 GitHub 上发布草稿。发布后已安装的客户端下次启动会提示更新。
+2. Actions → **Release** → Run workflow。直接发布 Release，含 macOS `.dmg`（Intel 和 Apple 芯片通用）、Windows `-setup.exe` 和自动更新用的 `latest.json`。
+3. 已安装的客户端下次启动会提示更新。发版前先用 PR 构建（Build 工作流的产物）实测。
 
 ### 需要的 secret
 
