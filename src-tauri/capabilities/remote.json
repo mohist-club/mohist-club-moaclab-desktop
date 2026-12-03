@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "moaclab-site",
-  "description": "moaclab.com 页面可用的客户端能力：窗口拖动与控制、通知、未读角标、用浏览器打开链接、检查和安装更新。",
+  "description": "moaclab.com 页面可用的客户端能力：窗口拖动与控制、通知、未读角标、用浏览器打开链接、检查和安装更新、带格式过滤的选文件窗口（只能读用户刚选的文件）。",
   "windows": ["main"],
   "remote": {
     "urls": ["https://moaclab.com/*"]
@@ -15,6 +15,8 @@
     "allow-desktop-open-external",
     "allow-desktop-update-status",
     "allow-desktop-update-check",
-    "allow-desktop-update-install"
+    "allow-desktop-update-install",
+    "allow-desktop-pick-file",
+    "allow-desktop-read-picked-file"
   ]
 }
