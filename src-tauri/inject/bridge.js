@@ -222,6 +222,22 @@
   document.addEventListener("DOMContentLoaded", askUpdate);
 
   // ---------- 给主题用的接口 ----------
+  // 客户端读出的文件内容：base64 字符串（0.1.10 起）；也接受二进制或数字数组
+  function toBytes(data) {
+    if (typeof data === "string") {
+      var text = atob(data);
+      var bytes = new Uint8Array(text.length);
+      for (var i = 0; i < text.length; i++) {
+        bytes[i] = text.charCodeAt(i);
+      }
+      return bytes;
+    }
+    if (Array.isArray(data)) {
+      return new Uint8Array(data);
+    }
+    return data;
+  }
+
   window.moaclabDesktop = Object.freeze({
     platform: PLATFORM,
     version: VERSION,
@@ -263,7 +279,7 @@
             return null;
           }
           return ipc.invoke("desktop_read_picked_file").then(function (data) {
-            return new File([data], picked.name);
+            return new File([toBytes(data)], picked.name);
           });
         });
     },

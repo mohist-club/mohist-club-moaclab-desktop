@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 
@@ -89,9 +88,13 @@ pub async fn desktop_pick_file<R: Runtime>(
     Ok(Some(Picked { name, size }))
 }
 
-/// 读出刚选的文件（二进制）。只能读一次。
+/// 读出刚选的文件，base64 编码。只能读一次。
+///
+/// 不用 tauri::ipc::Response 直接回二进制：macOS 上 moaclab.com 的页面走
+/// postMessage 通道（自定义协议被站点 CSP 挡住），二进制会被序列化成 JSON
+/// 数字数组，体积大约是原文件的 4 倍；base64 字符串只多三分之一。
 #[tauri::command]
-pub async fn desktop_read_picked_file<R: Runtime>(app: AppHandle<R>) -> Result<Response, String> {
+pub async fn desktop_read_picked_file<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
     let path = app
         .state::<PickedFile>()
         .0
@@ -99,9 +102,47 @@ pub async fn desktop_read_picked_file<R: Runtime>(app: AppHandle<R>) -> Result<R
         .unwrap()
         .take()
         .ok_or_else(|| "no-file".to_string())?;
-    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(path))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-    Ok(Response::new(bytes))
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    Ok(base64(&bytes))
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::base64;
+
+    #[test]
+    fn encodes_like_rfc4648() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64(&[0, 255, 128]), "AP+A");
+    }
 }

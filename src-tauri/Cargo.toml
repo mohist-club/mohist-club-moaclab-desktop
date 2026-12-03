@@ -1,6 +1,6 @@
 [package]
 name = "moaclab-desktop"
-version = "0.1.9"
+version = "0.1.10"
 description = "moaclab.com desktop client"
 authors = ["moaclab"]
 edition = "2021"

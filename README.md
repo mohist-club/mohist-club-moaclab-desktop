@@ -2,7 +2,7 @@
 
 moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
 
-**当前版本：0.1.9**
+**当前版本：0.1.10**
 
 ## 客户端和网页的分工
 
@@ -23,7 +23,7 @@ moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) �
 | `setBadge(count)` | 未读数（调用后不再从页面标题推断） |
 | `openExternal(url)` | 用系统浏览器打开 |
 | `update`、`checkUpdate()`、`installUpdate()` | 有新版本时 `update` 为版本号（变化时派发 `moaclab-desktop:update` 事件）；`checkUpdate()` 马上检查一次，返回新版本号或 `null`（主题的刷新按钮用）；`installUpdate()` 下载安装并重启。启动时也会检查，不弹窗 |
-| `pickFile({ title, label, extensions })` | 带格式过滤的系统选文件窗口（0.1.9 起；macOS 上网页自己的选文件窗口不认 `accept`，CAD Viewer 的「从电脑选择」和「打开模型」用它）。返回 `File`，取消为 `null`；格式不对或超过 512 MB 时 reject。网页只能读用户刚选的那个文件，读一次就作废 |
+| `pickFile({ title, label, extensions })` | 带格式过滤的系统选文件窗口（0.1.10 起可用，0.1.9 读出的内容有误；macOS 上网页自己的选文件窗口不认 `accept`，CAD Viewer 的「从电脑选择」和「打开模型」用它）。返回 `File`，取消为 `null`；格式不对或超过 512 MB 时 reject。网页只能读用户刚选的那个文件，读一次就作废 |
 | `command(name)` | 执行导航命令 |
 
 菜单和快捷键触发时，页面上会收到可取消的 `moaclab-desktop:command` 事件（`event.detail.command` 为 `back`、`forward`、`reload`、`home`、`explore`、`messages`、`notifications`、`profile`、`search`、`new-topic`、`toggle-sidebar`，以及标签页的 `close-tab`、`next-tab`、`prev-tab`、`select-tab-1`…`select-tab-9`）。主题处理了就调用 `preventDefault()`，否则由 bridge.js 兜底（`close-tab` 兜底为关闭窗口）。窗口拖动区域用 Tauri 的 `data-tauri-drag-region`（子元素也能拖：`="deep"`）。
