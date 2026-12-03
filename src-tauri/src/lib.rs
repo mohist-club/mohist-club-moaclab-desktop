@@ -263,6 +263,7 @@ pub fn run() {
             desktop_window,
             desktop_open_external,
             updater::desktop_update_status,
+            updater::desktop_update_check,
             updater::desktop_update_install
         ])
         .setup(|app| {

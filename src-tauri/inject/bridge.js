@@ -235,6 +235,13 @@
     openExternal: function (url) { return invoke("desktop_open_external", { url: String(url) }); },
     // 有新版本时为版本号，否则为 null；变化时派发 moaclab-desktop:update 事件
     get update() { return pendingUpdate; },
+    // 马上检查一次：返回 Promise，有新版本时为版本号（同时派发 moaclab-desktop:update），否则为 null
+    checkUpdate: function () {
+      return invoke("desktop_update_check").then(function (version) {
+        updateAvailable(version);
+        return version || null;
+      });
+    },
     installUpdate: function () { return invoke("desktop_update_install"); },
     _updateAvailable: updateAvailable,
   });

@@ -47,6 +47,23 @@ pub fn desktop_update_status<R: Runtime>(app: AppHandle<R>) -> Option<String> {
     guard.as_ref().map(|u| u.version.clone())
 }
 
+/// 马上检查一次新版本（主题的刷新按钮用）。有新版本时返回版本号，并像启动检查一样记下等待安装。
+#[tauri::command]
+pub async fn desktop_update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {
+    if cfg!(debug_assertions) {
+        return Ok(None);
+    }
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    let version = update.version.clone();
+    if let Some(state) = app.try_state::<PendingUpdate>() {
+        *state.0.lock().unwrap() = Some(update);
+    }
+    Ok(Some(version))
+}
+
 /// 下载并安装新版本，成功后重启客户端。
 #[tauri::command]
 pub async fn desktop_update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
