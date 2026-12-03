@@ -7,6 +7,7 @@ fn main() {
             "desktop_window",
             "desktop_open_external",
             "desktop_update_status",
+            "desktop_update_check",
             "desktop_update_install",
         ]),
     ))
