@@ -181,6 +181,21 @@
     badgeFromTitle();
   });
 
+  // ---------- 自动更新：客户端启动时检查，有新版本时通知主题显示“更新”按钮 ----------
+  var pendingUpdate = null;
+  function updateAvailable(version) {
+    if (!version || version === pendingUpdate) {
+      return;
+    }
+    pendingUpdate = String(version);
+    window.dispatchEvent(new CustomEvent("moaclab-desktop:update", { detail: { version: pendingUpdate } }));
+  }
+  function askUpdate() {
+    invoke("desktop_update_status").then(updateAvailable, function () {});
+  }
+  askUpdate();
+  document.addEventListener("DOMContentLoaded", askUpdate);
+
   // ---------- 给主题用的接口 ----------
   window.moaclabDesktop = Object.freeze({
     platform: PLATFORM,
@@ -193,5 +208,9 @@
     notify: function (title, body) { return invoke("desktop_notify", { title: String(title || ""), body: String(body || "") }); },
     setBadge: function (count) { badgeFromTheme = true; setBadge(count); },
     openExternal: function (url) { return invoke("desktop_open_external", { url: String(url) }); },
+    // 有新版本时为版本号，否则为 null；变化时派发 moaclab-desktop:update 事件
+    get update() { return pendingUpdate; },
+    installUpdate: function () { return invoke("desktop_update_install"); },
+    _updateAvailable: updateAvailable,
   });
 })();
