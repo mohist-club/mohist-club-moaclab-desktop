@@ -96,7 +96,7 @@
   }
 
   // ---------- 快捷键（macOS 由菜单栏处理，这里覆盖 Windows） ----------
-  var KEYS = { "1": "home", "2": "explore", "3": "messages", "4": "notifications", "5": "profile", k: "search", n: "new-topic", r: "reload" };
+  var KEYS = { "1": "home", "2": "explore", "3": "messages", "4": "notifications", "5": "profile", k: "search", n: "new-topic", r: "reload", "\\": "toggle-sidebar" };
   window.addEventListener(
     "keydown",
     function (e) {

@@ -69,6 +69,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         "显示",
         true,
         &[
+            &MenuItem::with_id(
+                app,
+                "toggle-sidebar",
+                "显示/隐藏侧栏",
+                true,
+                Some("CmdOrCtrl+Backslash"),
+            )?,
             &MenuItem::with_id(app, "reload", "刷新", true, Some("CmdOrCtrl+R"))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, Some("进入全屏幕"))?,
@@ -91,7 +98,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
 pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     let id = event.id().as_ref();
-    if id == "reload" || GO_ITEMS.iter().any(|(i, _, _)| *i == id) {
+    if id == "reload" || id == "toggle-sidebar" || GO_ITEMS.iter().any(|(i, _, _)| *i == id) {
         crate::send_command(app, id);
     }
 }

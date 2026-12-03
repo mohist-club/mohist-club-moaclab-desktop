@@ -142,7 +142,7 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(18.0, 22.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 28.0));
 
     // Windows：去掉系统标题栏，由主题画标题栏和窗口按钮（最小化/最大化/关闭）。
     #[cfg(target_os = "windows")]
