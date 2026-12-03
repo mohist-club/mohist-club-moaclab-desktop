@@ -82,6 +82,8 @@
     },
     search: function () { go("/search"); },
     "new-topic": function () { go("/new-topic"); },
+    // 没有标签栏（主题未接管）时，⌘W / Ctrl+W 关闭窗口
+    "close-tab": function () { invoke("desktop_window", { action: "close" }); },
   };
 
   // 先派发可取消的事件，主题处理了（preventDefault）就不走兜底。
@@ -95,22 +97,45 @@
     }
   }
 
-  // ---------- 快捷键（macOS 由菜单栏处理，这里覆盖 Windows） ----------
-  var KEYS = { "1": "home", "2": "explore", "3": "messages", "4": "notifications", "5": "profile", k: "search", n: "new-topic", r: "reload", "\\": "toggle-sidebar" };
+  // ---------- 快捷键 ----------
+  // macOS：菜单栏处理大部分快捷键，这里只补菜单里没有的 ⌘1–⌘9 和 ⌘⇧[ / ⌘⇧]。
+  // Windows：没有菜单栏，全部在这里处理。
+  var KEYS = { k: "search", n: "new-topic", r: "reload", w: "close-tab", "\\": "toggle-sidebar" };
+  function tabKey(e, mod) {
+    if (!mod || e.altKey) {
+      return null;
+    }
+    if (!e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+      return "select-tab-" + e.code.slice(5);
+    }
+    if (e.shiftKey && e.code === "BracketLeft") {
+      return "prev-tab";
+    }
+    if (e.shiftKey && e.code === "BracketRight") {
+      return "next-tab";
+    }
+    return null;
+  }
   window.addEventListener(
     "keydown",
     function (e) {
-      if (IS_MAC) {
-        return;
-      }
       var name = null;
-      if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-        name = KEYS[e.key.toLowerCase()] || null;
-      } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        if (e.key === "ArrowLeft") { name = "back"; }
-        if (e.key === "ArrowRight") { name = "forward"; }
-      } else if (e.key === "F5" && !e.ctrlKey && !e.altKey) {
-        name = "reload";
+      if (IS_MAC) {
+        name = tabKey(e, e.metaKey && !e.ctrlKey);
+      } else {
+        name = tabKey(e, e.ctrlKey && !e.metaKey);
+        if (name) {
+          // Ctrl+1–9、Ctrl+Shift+[ / ]
+        } else if (e.ctrlKey && !e.altKey && !e.metaKey && e.key === "Tab") {
+          name = e.shiftKey ? "prev-tab" : "next-tab";
+        } else if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+          name = KEYS[e.key.toLowerCase()] || null;
+        } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
+          if (e.key === "ArrowLeft") { name = "back"; }
+          if (e.key === "ArrowRight") { name = "forward"; }
+        } else if (e.key === "F5" && !e.ctrlKey && !e.altKey) {
+          name = "reload";
+        }
       }
       if (name) {
         e.preventDefault();
