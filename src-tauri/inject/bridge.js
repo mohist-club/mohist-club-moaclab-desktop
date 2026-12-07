@@ -39,6 +39,24 @@
     }).observe(document, { childList: true });
   }
 
+  // ---------- 侧栏材质：窗口底层铺了哪种玻璃（0.2.0 起） ----------
+  // html[data-moaclab-material] 为 glass / vibrancy / mica / none，主题据此决定侧栏是否半透明。
+  var material = "none";
+  invoke("desktop_material").then(function (m) {
+    material = typeof m === "string" ? m : "none";
+    function apply() {
+      var root = document.documentElement;
+      if (!root) {
+        return false;
+      }
+      root.dataset.moaclabMaterial = material;
+      return true;
+    }
+    if (!apply()) {
+      document.addEventListener("DOMContentLoaded", apply);
+    }
+  });
+
   // ---------- 站内导航：交给 Discourse 的路由，避免整页刷新 ----------
   function go(path) {
     var a = document.createElement("a");
@@ -241,6 +259,8 @@
   window.moaclabDesktop = Object.freeze({
     platform: PLATFORM,
     version: VERSION,
+    // 窗口底层材质：glass / vibrancy / mica / none（异步读出前为 none）
+    get material() { return material; },
     command: command,
     minimize: function () { return invoke("desktop_window", { action: "minimize" }); },
     toggleMaximize: function () { return invoke("desktop_window", { action: "toggle-maximize" }); },

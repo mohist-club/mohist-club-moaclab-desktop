@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::utils::config::BackgroundThrottlingPolicy;
@@ -22,6 +23,10 @@ mod updater;
 pub const HOME: &str = "https://moaclab.com/";
 const SITE_HOST: &str = "moaclab.com";
 const BRIDGE_JS: &str = include_str!("../inject/bridge.js");
+
+/// 窗口底层用上的材质，告诉网页侧栏能不能做成半透明：
+/// "glass"（macOS 26 液态玻璃）、"vibrancy"（macOS 毛玻璃）、"mica"（Windows 11）、"none"。
+static MATERIAL: OnceLock<&'static str> = OnceLock::new();
 
 /// 正在走第三方登录（/auth/... → 第三方站点 → 回调）时，临时允许窗口内跳出站。
 static AUTH_FLOW: AtomicBool = AtomicBool::new(false);
@@ -153,6 +158,10 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
         _ => true,
     });
 
+    // 窗口透明，底层铺系统材质（apply_material）；网页在客户端模式下只让侧栏透出来。
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let builder = builder.transparent(true);
+
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -167,6 +176,41 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
 }
 
 // ---------- 网页可调用的命令（只对 https://moaclab.com 开放，见 capabilities/remote.json） ----------
+
+/// 给主窗口铺上侧栏材质，记下用上的是哪一种。
+fn apply_material<R: Runtime>(window: &WebviewWindow<R>) {
+    #[cfg(target_os = "macos")]
+    let material = {
+        use tauri_plugin_liquid_glass::{GlassMaterialVariant, LiquidGlassConfig, LiquidGlassExt};
+        let glass = window.liquid_glass();
+        let config = LiquidGlassConfig {
+            variant: GlassMaterialVariant::Sidebar,
+            ..Default::default()
+        };
+        match glass.set_effect(window, config) {
+            Ok(()) if glass.is_supported() => "glass",
+            Ok(()) => "vibrancy",
+            Err(_) => "none",
+        }
+    };
+    #[cfg(target_os = "windows")]
+    let material = match window_vibrancy::apply_mica(window, None) {
+        Ok(()) => "mica",
+        // Windows 10 没有 Mica：窗口仍透明，网页保持不透明背景
+        Err(_) => "none",
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let material = {
+        let _ = window;
+        "none"
+    };
+    let _ = MATERIAL.set(material);
+}
+
+#[tauri::command]
+fn desktop_material() -> &'static str {
+    MATERIAL.get().copied().unwrap_or("none")
+}
 
 #[tauri::command]
 fn desktop_notify<R: Runtime>(app: AppHandle<R>, title: String, body: String) {
@@ -243,6 +287,9 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::build).on_menu_event(menu::handle);
 
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_liquid_glass::init());
+
     builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
@@ -258,6 +305,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            desktop_material,
             desktop_notify,
             desktop_set_badge,
             desktop_window,
@@ -271,6 +319,7 @@ pub fn run() {
         .manage(picker::PickedFile::default())
         .setup(|app| {
             let window = build_main_window(app.handle())?;
+            apply_material(&window);
             // 网络慢或打不开时也不要一直不显示窗口
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(4));
