@@ -2,7 +2,7 @@
 
 moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) 做的轻量壳子：窗口里加载的就是 https://moaclab.com ，网站更新客户端不用重新发版。
 
-**当前版本：0.1.11**
+**当前版本：0.2.0**
 
 ## 客户端和网页的分工
 
@@ -18,6 +18,7 @@ moaclab.com 的 macOS 与 Windows 客户端，用 [Tauri 2](https://tauri.app) �
 | 成员 | 作用 |
 | --- | --- |
 | `platform`、`version` | `"macos"` / `"windows"`，客户端版本号 |
+| `material` | 窗口底层材质（0.2.0 起）：`"glass"`（macOS 26 液态玻璃）、`"vibrancy"`（macOS 11–25 毛玻璃）、`"mica"`（Windows 11）、`"none"`。同时写在 `html[data-moaclab-material]` 上，主题据此把侧栏做成半透明、内容区保持不透明 |
 | `minimize()`、`toggleMaximize()`、`toggleFullscreen()`、`close()` | 窗口控制（Windows 标题栏按钮用） |
 | `notify(title, body)` | 系统通知 |
 | `setBadge(count)` | 未读数（调用后不再从页面标题推断） |
@@ -87,3 +88,4 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 - 点击系统通知只会把客户端切到前台，不会跳到对应帖子；窗口已关闭时要再点一下 Dock 图标。
 - 客户端完全退出后收不到通知（没有接入系统推送服务）。
 - 断网时窗口显示系统的加载失败页，联网后按刷新即可。
+- 侧栏玻璃（0.2.0 起）：macOS 26 的液态玻璃来自 [tauri-plugin-liquid-glass](https://github.com/hkandala/tauri-plugin-liquid-glass)，调用苹果私有的 `NSGlassEffectView`，因此不能上架 Mac App Store，系统更新后也可能失效（失效时退回毛玻璃）。透明窗口需要 Tauri 的 `macos-private-api`。Windows 10 没有 Mica，侧栏保持不透明。
