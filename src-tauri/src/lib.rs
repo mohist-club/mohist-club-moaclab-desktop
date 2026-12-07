@@ -162,6 +162,10 @@ fn build_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWin
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     let builder = builder.transparent(true);
 
+    // 暂时只做浅色（Wayne 2026-12-07）：窗口固定浅色外观，玻璃材质不随系统变暗，
+    // 网页的 prefers-color-scheme 也保持 light。
+    let builder = builder.theme(Some(tauri::Theme::Light));
+
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
